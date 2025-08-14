@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Blog Posts</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+  <style>
+    body {
+      background: #f8fafc;
+      font-family: 'Segoe UI', 'Arial', sans-serif;
+    }
+    h1 {
+      font-family: 'Montserrat', 'Segoe UI', Arial, sans-serif;
+      color: #2c3e50;
+      font-weight: 700;
+      letter-spacing: 1px;
+      margin-bottom: 30px;
+      text-shadow: 1px 1px 2px #e0e0e0;
+    }
+    .card {
+      border-radius: 18px;
+      border: none;
+      background: #fff;
+      box-shadow: 0 2px 12px rgba(44,62,80,0.07);
+    }
+    .card-title {
+      font-family: 'Montserrat', 'Segoe UI', Arial, sans-serif;
+      color: #1a237e;
+      font-weight: 600;
+      font-size: 1.3rem;
+    }
+    .card-text {
+      color: #374151;
+      font-size: 1.05rem;
+      font-family: 'Segoe UI', Arial, sans-serif;
+    }
+    .text-muted {
+      color: #6c757d !important;
+      font-size: 0.95rem;
+    }
+    .dropdown-menu {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      font-size: 1rem;
+    }
+    .btn-light.btn-sm {
+      color: #1a237e;
+      background: #e3e9f7;
+      border: none;
+      font-weight: bold;
+    }
+    .btn-light.btn-sm:hover {
+      background: #c5cae9;
+      color: #283593;
+    }
+    .dropdown-item.text-danger {
+      color: #c0392b !important;
+    }
+    .form-control {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      font-size: 1rem;
+    }
+    .btn-success.btn-sm {
+      background: #388e3c;
+      border: none;
+      font-weight: 500;
+    }
+    .btn-secondary.btn-sm {
+      background: #607d8b;
+      border: none;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body class="bg-light">
+  <div class="container mt-5">
+    <h1>Blog Posts</h1>
+    <div id="posts" class="row"></div>
+  </div>
+
+  <script>
+    function loadPosts() {
+      fetch('/api/posts/')
+        .then(response => response.json())
+        .then(data => {
+          const postsDiv = document.getElementById('posts');
+          postsDiv.innerHTML = '';
+          data.forEach(post => {
+            postsDiv.innerHTML += `
+              <div class="col-md-6" id="post-${post.id}">
+                <div class="card mb-3 shadow-sm">
+                  <div class="card-body position-relative">
+                    <div class="dropdown position-absolute top-0 end-0 mt-2 me-2">
+                      <button class="btn btn-light btn-sm" data-bs-toggle="dropdown">⋮</button>
+                      <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="#" onclick="editPost(${post.id}, '${post.title}', '${post.content.replace(/'/g, "\\'")}')">Edit</a></li>
+                        <li><a class="dropdown-item text-danger" href="#" onclick="deletePost(${post.id})">Delete</a></li>
+                      </ul>
+                    </div>
+                    <h5 class="card-title">${post.title}</h5>
+                    <p class="card-text">${post.content}</p>
+                    <small class="text-muted">Published on ${post.published}</small>
+                  </div>
+                </div>
+              </div>
+            `;
+          });
+        });
+    }
+
+    function editPost(id, title, content) {
+      const postCard = document.getElementById(`post-${id}`);
+      postCard.innerHTML = `
+        <div class="card mb-3 shadow-sm">
+          <div class="card-body">
+            <input id="edit-title-${id}" class="form-control mb-2" value="${title}">
+            <textarea id="edit-content-${id}" class="form-control mb-2">${content}</textarea>
+            <button class="btn btn-success btn-sm" onclick="savePost(${id})">Save</button>
+            <button class="btn btn-secondary btn-sm" onclick="loadPosts()">Cancel</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function deletePost(id) {
+      if (!confirm("Are you sure you want to delete this post?")) return;
+
+      fetch(`/api/posts/${id}/`, {
+        method: 'DELETE',
+        headers: {
+          'X-CSRFTOKEN': getCSRFTOKEN()
+        }
+      })
+      .then(res => {
+        if (res.ok) {
+          document.getElementById(`post-${id}`).remove();
+        }
+      });
+    }
+
+    function getCSRFTOKEN() {
+      const name = 'csrftoken';
+      const cookies = document.cookie.split(';');
+      for (let cookie of cookies) {
+        cookie = cookie.trim();
+        if (cookie.startsWith(name + '=')) {
+          return cookie.substring(name.length + 1);
+        }
+      }
+      return '';
+    }
+
+    function savePost(id) {
+      const newTitle = document.getElementById(`edit-title-${id}`).value;
+      const newContent = document.getElementById(`edit-content-${id}`).value;
+
+      fetch(`/api/posts/${id}/`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFTOKEN': getCSRFTOKEN()
+        },
+        body: JSON.stringify({
+          title: newTitle,
+          content: newContent
+        })
+      })
+      .then(res => res.json())
+      .then(data => {
+        loadPosts();
+      });
+    }
+
+    // Initial load
+    loadPosts();
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+</body>
